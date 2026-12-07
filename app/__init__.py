@@ -39,10 +39,12 @@ def create_app(config_name: str = "default") -> Flask:
     from app.routes.applications import applications_bp
     from app.routes.auth import auth_bp
     from app.routes.main import main_bp
+    from app.routes.reminders import reminders_bp
 
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(applications_bp)
+    app.register_blueprint(reminders_bp)
 
     register_error_handlers(app)
 
