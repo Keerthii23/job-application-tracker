@@ -1,4 +1,7 @@
-from flask import Blueprint, abort, flash, redirect, render_template, url_for
+import csv
+import io
+
+from flask import Blueprint, Response, abort, flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
 
 from app import db
@@ -28,6 +31,40 @@ def list_applications():
         .all()
     )
     return render_template("applications/list.html", applications=applications)
+
+
+@applications_bp.route("/export")
+@login_required
+def export_applications():
+    """Export the current user's job applications as a CSV download."""
+    applications = (
+        JobApplication.query.filter_by(user_id=current_user.id)
+        .order_by(JobApplication.application_date.desc(), JobApplication.id.desc())
+        .all()
+    )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(
+        ["Company Name", "Job Title", "Location", "Salary", "Job URL", "Application Date"]
+    )
+    for app_item in applications:
+        writer.writerow(
+            [
+                app_item.company_name,
+                app_item.job_title,
+                app_item.location or "",
+                app_item.salary or "",
+                app_item.job_url or "",
+                app_item.application_date.isoformat(),
+            ]
+        )
+
+    return Response(
+        output.getvalue(),
+        mimetype="text/csv",
+        headers={"Content-Disposition": "attachment; filename=job_applications.csv"},
+    )
 
 
 @applications_bp.route("/new", methods=["GET", "POST"])
