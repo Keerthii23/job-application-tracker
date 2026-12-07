@@ -1,11 +1,14 @@
-from flask import Blueprint, abort, flash, redirect, render_template, url_for
+
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy import or_
 
 from app import db
-from app.forms.application import JobApplicationForm
+from app.forms.application import JobApplicationForm, StatusUpdateForm
 from app.forms.note import ApplicationNoteForm
 from app.models.job_application import JobApplication
 from app.models.note import ApplicationNote
+from app.models.status_history import ApplicationStatusHistory
 
 applications_bp = Blueprint("applications", __name__, url_prefix="/applications")
 
@@ -20,7 +23,9 @@ def _get_owned_application_or_404(application_id: int) -> JobApplication:
     return application
 
 
-def _get_owned_note_or_404(application: JobApplication, note_id: int) -> ApplicationNote:
+def _get_owned_note_or_404(
+    application: JobApplication, note_id: int
+) -> ApplicationNote:
     """Fetch a note belonging to the application and current user."""
     note = db.session.get(ApplicationNote, note_id)
     if note is None or note.application_id != application.id:
@@ -33,13 +38,33 @@ def _get_owned_note_or_404(application: JobApplication, note_id: int) -> Applica
 @applications_bp.route("/")
 @login_required
 def list_applications():
-    """List all job applications belonging to the current user."""
-    applications = (
-        JobApplication.query.filter_by(user_id=current_user.id)
-        .order_by(JobApplication.application_date.desc(), JobApplication.id.desc())
-        .all()
+    """List applications belonging to the current user, with optional search."""
+    search_query = request.args.get("q", "").strip()
+    query = JobApplication.query.filter_by(user_id=current_user.id)
+
+    if len(search_query) > 100:
+        flash("Search query is too long (maximum 100 characters).", "warning")
+        search_query = search_query[:100]
+
+    if search_query:
+        pattern = f"%{search_query}%"
+        query = query.filter(
+            or_(
+                JobApplication.company_name.ilike(pattern),
+                JobApplication.job_title.ilike(pattern),
+            )
+        )
+
+    applications = query.order_by(
+        JobApplication.application_date.desc(),
+        JobApplication.id.desc(),
+    ).all()
+
+    return render_template(
+        "applications/list.html",
+        applications=applications,
+        search_query=search_query,
     )
-    return render_template("applications/list.html", applications=applications)
 
 
 @applications_bp.route("/new", methods=["GET", "POST"])
@@ -47,6 +72,7 @@ def list_applications():
 def create_application():
     """Create a new job application for the current user."""
     form = JobApplicationForm()
+
     if form.validate_on_submit():
         application = JobApplication(
             user_id=current_user.id,
@@ -56,11 +82,26 @@ def create_application():
             salary=form.salary.data.strip() if form.salary.data else None,
             job_url=form.job_url.data.strip() if form.job_url.data else None,
             application_date=form.application_date.data,
+            status="Applied",
         )
+
         db.session.add(application)
+        db.session.flush()
+
+        db.session.add(
+            ApplicationStatusHistory(
+                application_id=application.id,
+                old_status=None,
+                new_status=application.status,
+            )
+        )
+
         db.session.commit()
         flash("Job application added.", "success")
-        return redirect(url_for("applications.view_application", application_id=application.id))
+
+        return redirect(
+            url_for("applications.view_application", application_id=application.id)
+        )
 
     return render_template(
         "applications/form.html",
@@ -75,10 +116,13 @@ def view_application(application_id: int):
     """View details of a single job application."""
     application = _get_owned_application_or_404(application_id)
     note_form = ApplicationNoteForm()
+    status_form = StatusUpdateForm(status=application.status)
+
     return render_template(
         "applications/detail.html",
         application=application,
         note_form=note_form,
+        status_form=status_form,
     )
 
 
@@ -88,6 +132,7 @@ def add_note(application_id: int):
     """Add a note to a job application."""
     application = _get_owned_application_or_404(application_id)
     form = ApplicationNoteForm()
+
     if form.validate_on_submit():
         note = ApplicationNote(
             application_id=application.id,
@@ -99,10 +144,16 @@ def add_note(application_id: int):
         flash("Note added.", "success")
     else:
         flash("Note content cannot be empty.", "danger")
-    return redirect(url_for("applications.view_application", application_id=application.id))
+
+    return redirect(
+        url_for("applications.view_application", application_id=application.id)
+    )
 
 
-@applications_bp.route("/<int:application_id>/notes/<int:note_id>/edit", methods=["GET", "POST"])
+@applications_bp.route(
+    "/<int:application_id>/notes/<int:note_id>/edit",
+    methods=["GET", "POST"],
+)
 @login_required
 def edit_note(application_id: int, note_id: int):
     """Edit an existing note on a job application."""
@@ -114,7 +165,9 @@ def edit_note(application_id: int, note_id: int):
         note.content = form.content.data.strip()
         db.session.commit()
         flash("Note updated.", "success")
-        return redirect(url_for("applications.view_application", application_id=application.id))
+        return redirect(
+            url_for("applications.view_application", application_id=application.id)
+        )
 
     return render_template(
         "applications/edit_note.html",
@@ -124,16 +177,57 @@ def edit_note(application_id: int, note_id: int):
     )
 
 
-@applications_bp.route("/<int:application_id>/notes/<int:note_id>/delete", methods=["POST"])
+@applications_bp.route(
+    "/<int:application_id>/notes/<int:note_id>/delete",
+    methods=["POST"],
+)
 @login_required
 def delete_note(application_id: int, note_id: int):
     """Delete a note from a job application."""
     application = _get_owned_application_or_404(application_id)
     note = _get_owned_note_or_404(application, note_id)
+
     db.session.delete(note)
     db.session.commit()
     flash("Note deleted.", "info")
-    return redirect(url_for("applications.view_application", application_id=application.id))
+
+    return redirect(
+        url_for("applications.view_application", application_id=application.id)
+    )
+
+
+@applications_bp.route("/<int:application_id>/status", methods=["POST"])
+@login_required
+def update_status(application_id: int):
+    """Update application status and record its history."""
+    application = _get_owned_application_or_404(application_id)
+    form = StatusUpdateForm()
+
+    if form.validate_on_submit():
+        new_status = form.status.data
+
+        if new_status != application.status:
+            old_status = application.status
+            application.status = new_status
+
+            db.session.add(
+                ApplicationStatusHistory(
+                    application_id=application.id,
+                    old_status=old_status,
+                    new_status=new_status,
+                )
+            )
+
+            db.session.commit()
+            flash(f"Status updated to {new_status}.", "success")
+        else:
+            flash("Status is already set to that value.", "info")
+    else:
+        flash("Invalid status selection.", "danger")
+
+    return redirect(
+        url_for("applications.view_application", application_id=application.id)
+    )
 
 
 @applications_bp.route("/<int:application_id>/edit", methods=["GET", "POST"])
@@ -146,13 +240,23 @@ def edit_application(application_id: int):
     if form.validate_on_submit():
         application.company_name = form.company_name.data.strip()
         application.job_title = form.job_title.data.strip()
-        application.location = form.location.data.strip() if form.location.data else None
-        application.salary = form.salary.data.strip() if form.salary.data else None
-        application.job_url = form.job_url.data.strip() if form.job_url.data else None
+        application.location = (
+            form.location.data.strip() if form.location.data else None
+        )
+        application.salary = (
+            form.salary.data.strip() if form.salary.data else None
+        )
+        application.job_url = (
+            form.job_url.data.strip() if form.job_url.data else None
+        )
         application.application_date = form.application_date.data
+
         db.session.commit()
         flash("Job application updated.", "success")
-        return redirect(url_for("applications.view_application", application_id=application.id))
+
+        return redirect(
+            url_for("applications.view_application", application_id=application.id)
+        )
 
     return render_template(
         "applications/form.html",
@@ -167,7 +271,9 @@ def edit_application(application_id: int):
 def delete_application(application_id: int):
     """Delete a job application."""
     application = _get_owned_application_or_404(application_id)
+
     db.session.delete(application)
     db.session.commit()
     flash("Job application deleted.", "info")
+
     return redirect(url_for("applications.list_applications"))
