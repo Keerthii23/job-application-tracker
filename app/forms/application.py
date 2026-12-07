@@ -1,8 +1,10 @@
 from datetime import date
 
 from flask_wtf import FlaskForm
-from wtforms import DateField, StringField, SubmitField, URLField
+from wtforms import DateField, SelectField, StringField, SubmitField, URLField
 from wtforms.validators import DataRequired, Length, Optional, URL
+
+from app.models.job_application import APPLICATION_STATUSES
 
 
 class JobApplicationForm(FlaskForm):
@@ -34,3 +36,14 @@ class JobApplicationForm(FlaskForm):
         validators=[DataRequired()],
     )
     submit = SubmitField("Save Application")
+
+
+class StatusUpdateForm(FlaskForm):
+    """Form for updating a job application's status."""
+
+    status = SelectField(
+        "Status",
+        choices=[(s, s) for s in APPLICATION_STATUSES],
+        validators=[DataRequired()],
+    )
+    submit = SubmitField("Update Status")
