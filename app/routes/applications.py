@@ -1,8 +1,12 @@
+import csv
+import io
+from datetime import date
+
 from flask import Blueprint, abort, flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
 
 from app import db
-from app.forms.application import JobApplicationForm
+from app.forms.application import CsvImportForm, JobApplicationForm
 from app.models.job_application import JobApplication
 
 applications_bp = Blueprint("applications", __name__, url_prefix="/applications")
@@ -28,6 +32,58 @@ def list_applications():
         .all()
     )
     return render_template("applications/list.html", applications=applications)
+
+
+@applications_bp.route("/import", methods=["GET", "POST"])
+@login_required
+def import_applications():
+    """Import job applications from an uploaded CSV file."""
+    form = CsvImportForm()
+    if form.validate_on_submit():
+        raw_bytes = form.file.data.read()
+        try:
+            text = raw_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            flash("Unable to decode CSV file as UTF-8.", "danger")
+            return render_template("applications/import.html", form=form), 400
+
+        reader = csv.DictReader(io.StringIO(text))
+        imported = 0
+        skipped = 0
+
+        for row in reader:
+            normalized = {k.strip().lower(): (v or "").strip() for k, v in row.items() if k}
+            company = normalized.get("company name") or normalized.get("company_name") or ""
+            title = normalized.get("job title") or normalized.get("job_title") or ""
+            date_str = normalized.get("application date") or normalized.get("application_date") or ""
+            if not company or not title:
+                skipped += 1
+                continue
+
+            try:
+                app_date = date.fromisoformat(date_str) if date_str else date.today()
+            except ValueError:
+                skipped += 1
+                continue
+
+            db.session.add(
+                JobApplication(
+                    user_id=current_user.id,
+                    company_name=company[:150],
+                    job_title=title[:150],
+                    location=(normalized.get("location") or None),
+                    salary=(normalized.get("salary") or None),
+                    job_url=(normalized.get("job url") or normalized.get("job_url") or None),
+                    application_date=app_date,
+                )
+            )
+            imported += 1
+
+        db.session.commit()
+        flash(f"Imported {imported} application(s). Skipped {skipped} invalid row(s).", "success")
+        return redirect(url_for("applications.list_applications"))
+
+    return render_template("applications/import.html", form=form)
 
 
 @applications_bp.route("/new", methods=["GET", "POST"])
