@@ -1,3 +1,5 @@
+import logging
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 from flask import Flask, render_template
@@ -45,6 +47,7 @@ def create_app(config_name: str = "default") -> Flask:
     app.register_blueprint(applications_bp)
 
     register_error_handlers(app)
+    configure_logging(app)
 
     db_uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
     if db_uri.startswith("sqlite:///") and db_uri != "sqlite:///:memory:":
@@ -56,8 +59,32 @@ def create_app(config_name: str = "default") -> Flask:
     return app
 
 
+def configure_logging(app: Flask) -> None:
+    """Configure rotating file logging for non-testing environments."""
+    if app.testing or app.logger.handlers:
+        return
+
+    log_dir = Path(app.root_path).parent / "logs"
+    log_dir.mkdir(parents=True, exist_ok=True)
+    handler = RotatingFileHandler(
+        log_dir / "app.log",
+        maxBytes=102400,
+        backupCount=5,
+    )
+    handler.setFormatter(
+        logging.Formatter("%(asctime)s %(levelname)s: %(message)s [in %(pathname)s:%(lineno)d]")
+    )
+    handler.setLevel(logging.INFO)
+    app.logger.addHandler(handler)
+    app.logger.setLevel(logging.INFO)
+
+
 def register_error_handlers(app: Flask) -> None:
     """Register custom HTTP error handlers."""
+
+    @app.errorhandler(403)
+    def forbidden_error(error):
+        return render_template("errors/403.html"), 403
 
     @app.errorhandler(404)
     def not_found_error(error):
@@ -66,4 +93,5 @@ def register_error_handlers(app: Flask) -> None:
     @app.errorhandler(500)
     def internal_error(error):
         db.session.rollback()
+        app.logger.exception("Unhandled internal server error: %s", error)
         return render_template("errors/500.html"), 500
