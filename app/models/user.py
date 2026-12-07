@@ -21,6 +21,13 @@ class User(UserMixin, db.Model):
         nullable=False,
     )
 
+    job_applications = db.relationship(
+        "JobApplication",
+        backref="user",
+        lazy=True,
+        cascade="all, delete-orphan",
+    )
+
     def set_password(self, password: str) -> None:
         """Hash and store the user's password."""
         self.password_hash = generate_password_hash(password)

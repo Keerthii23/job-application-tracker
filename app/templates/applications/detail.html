@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}{{ application.company_name }} - {{ application.job_title }} | Job Application Tracker{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start mb-3">
+          <div>
+            <h1 class="h3 fw-bold mb-1">{{ application.job_title }}</h1>
+            <p class="text-muted mb-0">{{ application.company_name }}</p>
+          </div>
+          <div class="d-flex gap-2">
+            <a
+              href="{{ url_for('applications.edit_application', application_id=application.id) }}"
+              class="btn btn-outline-primary btn-sm"
+            >
+              Edit
+            </a>
+            <form
+              method="POST"
+              action="{{ url_for('applications.delete_application', application_id=application.id) }}"
+              onsubmit="return confirm('Delete this job application?');"
+            >
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="btn btn-outline-danger btn-sm">
+                Delete
+              </button>
+            </form>
+          </div>
+        </div>
+
+        <hr />
+
+        <dl class="row mb-0">
+          <dt class="col-sm-4 text-muted">Location</dt>
+          <dd class="col-sm-8">{{ application.location or "Not specified" }}</dd>
+
+          <dt class="col-sm-4 text-muted">Salary</dt>
+          <dd class="col-sm-8">{{ application.salary or "Not specified" }}</dd>
+
+          <dt class="col-sm-4 text-muted">Application Date</dt>
+          <dd class="col-sm-8">{{ application.application_date.strftime("%Y-%m-%d") }}</dd>
+
+          <dt class="col-sm-4 text-muted">Job URL</dt>
+          <dd class="col-sm-8">
+            {% if application.job_url %}
+              <a href="{{ application.job_url }}" target="_blank" rel="noopener noreferrer">
+                {{ application.job_url }}
+              </a>
+            {% else %}
+              Not specified
+            {% endif %}
+          </dd>
+        </dl>
+
+        <div class="mt-4">
+          <a href="{{ url_for('applications.list_applications') }}" class="btn btn-outline-secondary btn-sm">
+            &larr; Back to Applications
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
