@@ -45,6 +45,7 @@ def create_app(config_name: str = "default") -> Flask:
     app.register_blueprint(applications_bp)
 
     register_error_handlers(app)
+    register_security_headers(app)
 
     db_uri = app.config.get("SQLALCHEMY_DATABASE_URI", "")
     if db_uri.startswith("sqlite:///") and db_uri != "sqlite:///:memory:":
@@ -54,6 +55,17 @@ def create_app(config_name: str = "default") -> Flask:
         db.create_all()
 
     return app
+
+
+def register_security_headers(app: Flask) -> None:
+    """Attach baseline HTTP security headers to all responses."""
+
+    @app.after_request
+    def set_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
 
 
 def register_error_handlers(app: Flask) -> None:
