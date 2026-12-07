@@ -10,6 +10,28 @@
   </a>
 </div>
 
+<form method="GET" action="{{ url_for('applications.list_applications') }}" class="row g-2 mb-4">
+  <div class="col-md-8 col-lg-6">
+    <input
+      type="text"
+      name="q"
+      value="{{ search_query or '' }}"
+      maxlength="100"
+      class="form-control"
+      placeholder="Search by company or job title..."
+      aria-label="Search applications"
+    />
+  </div>
+  <div class="col-auto">
+    <button type="submit" class="btn btn-outline-primary">Search</button>
+    {% if search_query %}
+      <a href="{{ url_for('applications.list_applications') }}" class="btn btn-outline-secondary">
+        Clear
+      </a>
+    {% endif %}
+  </div>
+</form>
+
 {% if applications %}
 <div class="card shadow-sm border-0">
   <div class="table-responsive">
@@ -53,10 +75,17 @@
 {% else %}
 <div class="card shadow-sm border-0">
   <div class="card-body text-center py-5">
-    <p class="text-muted mb-3">You haven't added any job applications yet.</p>
-    <a href="{{ url_for('applications.create_application') }}" class="btn btn-primary">
-      Add Your First Application
-    </a>
+    {% if search_query %}
+      <p class="text-muted mb-3">No job applications matched "{{ search_query }}".</p>
+      <a href="{{ url_for('applications.list_applications') }}" class="btn btn-outline-secondary">
+        Reset Search
+      </a>
+    {% else %}
+      <p class="text-muted mb-3">You haven't added any job applications yet.</p>
+      <a href="{{ url_for('applications.create_application') }}" class="btn btn-primary">
+        Add Your First Application
+      </a>
+    {% endif %}
   </div>
 </div>
 {% endif %}
