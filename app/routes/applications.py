@@ -1,5 +1,6 @@
-from flask import Blueprint, abort, flash, redirect, render_template, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
+from sqlalchemy import or_
 
 from app import db
 from app.forms.application import JobApplicationForm, StatusUpdateForm
@@ -22,13 +23,32 @@ def _get_owned_application_or_404(application_id: int) -> JobApplication:
 @applications_bp.route("/")
 @login_required
 def list_applications():
-    """List all job applications belonging to the current user."""
-    applications = (
-        JobApplication.query.filter_by(user_id=current_user.id)
-        .order_by(JobApplication.application_date.desc(), JobApplication.id.desc())
-        .all()
+    """List all job applications belonging to the current user, with optional search."""
+    search_query = request.args.get("q", "").strip()
+    query = JobApplication.query.filter_by(user_id=current_user.id)
+
+    if len(search_query) > 100:
+        flash("Search query is too long (maximum 100 characters).", "warning")
+        search_query = search_query[:100]
+
+    if search_query:
+        pattern = f"%{search_query}%"
+        query = query.filter(
+            or_(
+                JobApplication.company_name.ilike(pattern),
+                JobApplication.job_title.ilike(pattern),
+            )
+        )
+
+    applications = query.order_by(
+        JobApplication.application_date.desc(),
+        JobApplication.id.desc(),
+    ).all()
+    return render_template(
+        "applications/list.html",
+        applications=applications,
+        search_query=search_query,
     )
-    return render_template("applications/list.html", applications=applications)
 
 
 @applications_bp.route("/new", methods=["GET", "POST"])
