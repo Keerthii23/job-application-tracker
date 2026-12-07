@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+
+{% block title %}{{ title }} | Job Application Tracker{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-8 col-lg-6">
+    <div class="card shadow-sm border-0">
+      <div class="card-body p-4">
+        <h1 class="h3 fw-bold mb-4">{{ title }}</h1>
+        <form method="POST" novalidate>
+          {{ form.hidden_tag() }}
+          <div class="mb-3">
+            {{ form.application_id.label(class="form-label") }}
+            {{ form.application_id(class="form-select") }}
+          </div>
+          <div class="mb-3">
+            {{ form.scheduled_at.label(class="form-label") }}
+            {{ form.scheduled_at(class="form-control" + (" is-invalid" if form.scheduled_at.errors else "")) }}
+            {% for error in form.scheduled_at.errors %}
+              <div class="invalid-feedback">{{ error }}</div>
+            {% endfor %}
+          </div>
+          <div class="mb-3">
+            {{ form.interview_type.label(class="form-label") }}
+            {{ form.interview_type(class="form-select") }}
+          </div>
+          <div class="mb-3">
+            {{ form.location_or_link.label(class="form-label") }}
+            {{ form.location_or_link(class="form-control") }}
+          </div>
+          <div class="mb-4">
+            {{ form.notes.label(class="form-label") }}
+            {{ form.notes(class="form-control", rows=3) }}
+          </div>
+          <div class="d-flex justify-content-between">
+            <a href="{{ url_for('interviews.list_interviews') }}" class="btn btn-outline-secondary">Cancel</a>
+            {{ form.submit(class="btn btn-primary") }}
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
