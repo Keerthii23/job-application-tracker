@@ -2,8 +2,9 @@ from flask import Blueprint, abort, flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
 
 from app import db
-from app.forms.application import JobApplicationForm
+from app.forms.application import JobApplicationForm, StatusUpdateForm
 from app.models.job_application import JobApplication
+from app.models.status_history import ApplicationStatusHistory
 
 applications_bp = Blueprint("applications", __name__, url_prefix="/applications")
 
@@ -44,8 +45,17 @@ def create_application():
             salary=form.salary.data.strip() if form.salary.data else None,
             job_url=form.job_url.data.strip() if form.job_url.data else None,
             application_date=form.application_date.data,
+            status="Applied",
         )
         db.session.add(application)
+        db.session.flush()
+        db.session.add(
+            ApplicationStatusHistory(
+                application_id=application.id,
+                old_status=None,
+                new_status=application.status,
+            )
+        )
         db.session.commit()
         flash("Job application added.", "success")
         return redirect(url_for("applications.view_application", application_id=application.id))
@@ -62,7 +72,41 @@ def create_application():
 def view_application(application_id: int):
     """View details of a single job application."""
     application = _get_owned_application_or_404(application_id)
-    return render_template("applications/detail.html", application=application)
+    status_form = StatusUpdateForm(status=application.status)
+    return render_template(
+        "applications/detail.html",
+        application=application,
+        status_form=status_form,
+    )
+
+
+@applications_bp.route("/<int:application_id>/status", methods=["POST"])
+@login_required
+def update_status(application_id: int):
+    """Update the status of a job application and record history."""
+    application = _get_owned_application_or_404(application_id)
+    form = StatusUpdateForm()
+
+    if form.validate_on_submit():
+        new_status = form.status.data
+        if new_status != application.status:
+            old_status = application.status
+            application.status = new_status
+            db.session.add(
+                ApplicationStatusHistory(
+                    application_id=application.id,
+                    old_status=old_status,
+                    new_status=new_status,
+                )
+            )
+            db.session.commit()
+            flash(f"Status updated to {new_status}.", "success")
+        else:
+            flash("Status is already set to that value.", "info")
+    else:
+        flash("Invalid status selection.", "danger")
+
+    return redirect(url_for("applications.view_application", application_id=application.id))
 
 
 @applications_bp.route("/<int:application_id>/edit", methods=["GET", "POST"])

@@ -18,6 +18,7 @@
         <tr>
           <th>Company</th>
           <th>Job Title</th>
+          <th>Status</th>
           <th>Location</th>
           <th>Applied Date</th>
           <th class="text-end">Actions</th>
@@ -28,6 +29,19 @@
         <tr>
           <td class="fw-semibold">{{ app_item.company_name }}</td>
           <td>{{ app_item.job_title }}</td>
+          <td>
+            {% set badge_map = {
+              "Applied": "primary",
+              "Screening": "info",
+              "Interview": "warning",
+              "Offer": "success",
+              "Rejected": "danger",
+              "Withdrawn": "secondary"
+            } %}
+            <span class="badge bg-{{ badge_map.get(app_item.status, 'secondary') }}">
+              {{ app_item.status }}
+            </span>
+          </td>
           <td>{{ app_item.location or "—" }}</td>
           <td>{{ app_item.application_date.strftime("%Y-%m-%d") }}</td>
           <td class="text-end">
