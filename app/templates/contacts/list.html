@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+
+{% block title %}Contacts | Job Application Tracker{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <h1 class="h3 fw-bold mb-0">Company &amp; Recruiter Contacts</h1>
+  <a href="{{ url_for('contacts.create_contact') }}" class="btn btn-primary">+ Add Contact</a>
+</div>
+
+{% if contacts %}
+<div class="card shadow-sm border-0">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Name</th>
+          <th>Company</th>
+          <th>Email</th>
+          <th>Phone</th>
+          <th>Application</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for contact in contacts %}
+        <tr>
+          <td class="fw-semibold">{{ contact.name }}</td>
+          <td>{{ contact.company_name }}</td>
+          <td>{{ contact.email or "—" }}</td>
+          <td>{{ contact.phone or "—" }}</td>
+          <td>
+            {% if contact.application %}
+              <a href="{{ url_for('applications.view_application', application_id=contact.application.id) }}">
+                {{ contact.application.job_title }}
+              </a>
+            {% else %}
+              —
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{{ url_for('contacts.edit_contact', contact_id=contact.id) }}" class="btn btn-sm btn-outline-secondary">Edit</a>
+            <form method="POST" action="{{ url_for('contacts.delete_contact', contact_id=contact.id) }}" class="d-inline" onsubmit="return confirm('Delete this contact?');">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+              <button type="submit" class="btn btn-sm btn-outline-danger">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<div class="card shadow-sm border-0">
+  <div class="card-body text-center py-5">
+    <p class="text-muted mb-3">No contacts added yet.</p>
+    <a href="{{ url_for('contacts.create_contact') }}" class="btn btn-primary">Add Your First Contact</a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
