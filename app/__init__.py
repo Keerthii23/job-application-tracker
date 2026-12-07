@@ -23,7 +23,8 @@ def create_app(config_name: str = "default") -> Flask:
     login_manager.init_app(app)
     csrf.init_app(app)
 
-    login_manager.login_view = "main.index"
+    login_manager.login_view = "auth.login"
+    login_manager.login_message = "Please log in to access this page."
     login_manager.login_message_category = "info"
 
     from app.models.user import User
@@ -32,9 +33,11 @@ def create_app(config_name: str = "default") -> Flask:
     def load_user(user_id: str) -> User | None:
         return db.session.get(User, int(user_id))
 
+    from app.routes.auth import auth_bp
     from app.routes.main import main_bp
 
     app.register_blueprint(main_bp)
+    app.register_blueprint(auth_bp)
 
     register_error_handlers(app)
 
