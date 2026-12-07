@@ -1,4 +1,6 @@
 
+from datetime import date
+
 from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user, login_required
 from sqlalchemy import or_
@@ -6,7 +8,7 @@ from sqlalchemy import or_
 from app import db
 from app.forms.application import JobApplicationForm, StatusUpdateForm
 from app.forms.note import ApplicationNoteForm
-from app.models.job_application import JobApplication
+from app.models.job_application import APPLICATION_STATUSES, JobApplication
 from app.models.note import ApplicationNote
 from app.models.status_history import ApplicationStatusHistory
 
@@ -38,8 +40,13 @@ def _get_owned_note_or_404(
 @applications_bp.route("/")
 @login_required
 def list_applications():
-    """List applications belonging to the current user, with optional search."""
+    """List applications belonging to the current user, with search and filters."""
     search_query = request.args.get("q", "").strip()
+    status_filter = request.args.get("status", "").strip()
+    company_filter = request.args.get("company", "").strip()
+    date_from_str = request.args.get("date_from", "").strip()
+    date_to_str = request.args.get("date_to", "").strip()
+
     query = JobApplication.query.filter_by(user_id=current_user.id)
 
     if len(search_query) > 100:
@@ -55,15 +62,37 @@ def list_applications():
             )
         )
 
+    if status_filter and status_filter in APPLICATION_STATUSES:
+        query = query.filter(JobApplication.status == status_filter)
+
+    if company_filter:
+        query = query.filter(JobApplication.company_name.ilike(f"%{company_filter}%"))
+
+    if date_from_str:
+        try:
+            query = query.filter(JobApplication.application_date >= date.fromisoformat(date_from_str))
+        except ValueError:
+            flash("Invalid start date filter.", "warning")
+
+    if date_to_str:
+        try:
+            query = query.filter(JobApplication.application_date <= date.fromisoformat(date_to_str))
+        except ValueError:
+            flash("Invalid end date filter.", "warning")
+
     applications = query.order_by(
         JobApplication.application_date.desc(),
         JobApplication.id.desc(),
     ).all()
-
     return render_template(
         "applications/list.html",
         applications=applications,
         search_query=search_query,
+        status_filter=status_filter,
+        company_filter=company_filter,
+        date_from=date_from_str,
+        date_to=date_to_str,
+        statuses=APPLICATION_STATUSES,
     )
 
 
