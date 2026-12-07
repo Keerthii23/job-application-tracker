@@ -43,6 +43,6 @@ def test_rejects_whitespace_only_company_and_future_date(app, client):
         follow_redirects=True,
     )
     assert resp.status_code == 200
-    assert b"cannot be blank or whitespace only" in resp.data
+    assert b"This field is required." in resp.data
     assert b"Application date cannot be in the future." in resp.data
     assert b"URL must start with http:// or https://." in resp.data
