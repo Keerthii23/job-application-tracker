@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+
+{% block title %}Analytics | Job Application Tracker{% endblock %}
+
+{% block content %}
+<h1 class="h3 fw-bold mb-4">Application Analytics</h1>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-3">
+    <div class="card shadow-sm border-0 text-center">
+      <div class="card-body">
+        <div class="text-muted small">Total Applications</div>
+        <div class="h3 fw-bold mb-0">{{ total }}</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm border-0 text-center">
+      <div class="card-body">
+        <div class="text-muted small">Response Rate</div>
+        <div class="h3 fw-bold mb-0">{{ response_rate }}%</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm border-0 text-center">
+      <div class="card-body">
+        <div class="text-muted small">Interview Rate</div>
+        <div class="h3 fw-bold mb-0">{{ interview_rate }}%</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-md-3">
+    <div class="card shadow-sm border-0 text-center">
+      <div class="card-body">
+        <div class="text-muted small">Offer Rate</div>
+        <div class="h3 fw-bold mb-0">{{ offer_rate }}%</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card shadow-sm border-0">
+  <div class="card-header bg-white fw-bold">Status Breakdown</div>
+  <ul class="list-group list-group-flush">
+    {% for status, count in status_counts.items() %}
+    <li class="list-group-item d-flex justify-content-between align-items-center">
+      <span>{{ status }}</span>
+      <span class="badge bg-primary rounded-pill">{{ count }}</span>
+    </li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}
