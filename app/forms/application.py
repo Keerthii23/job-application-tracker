@@ -1,6 +1,7 @@
 from datetime import date
 
 from flask_wtf import FlaskForm
+from flask_wtf.file import FileAllowed, FileField, FileRequired
 from wtforms import DateField, StringField, SubmitField, URLField
 from wtforms.validators import DataRequired, Length, Optional, URL
 
@@ -34,3 +35,16 @@ class JobApplicationForm(FlaskForm):
         validators=[DataRequired()],
     )
     submit = SubmitField("Save Application")
+
+
+class CsvImportForm(FlaskForm):
+    """Form for importing job applications from a CSV file."""
+
+    file = FileField(
+        "CSV File",
+        validators=[
+            FileRequired(),
+            FileAllowed(["csv"], "Only .csv files are allowed."),
+        ],
+    )
+    submit = SubmitField("Import CSV")
