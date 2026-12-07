@@ -33,5 +33,13 @@ class JobApplication(db.Model):
         nullable=False,
     )
 
+    notes = db.relationship(
+        "ApplicationNote",
+        backref="application",
+        lazy=True,
+        cascade="all, delete-orphan",
+        order_by="ApplicationNote.created_at.desc(), ApplicationNote.id.desc()",
+    )
+
     def __repr__(self) -> str:
         return f"<JobApplication {self.company_name} - {self.job_title}>"
