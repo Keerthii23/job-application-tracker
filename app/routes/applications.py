@@ -4,6 +4,7 @@ from flask_login import current_user, login_required
 from app import db
 from app.forms.application import JobApplicationForm
 from app.models.job_application import JobApplication
+from app.routes.activity import log_activity
 
 applications_bp = Blueprint("applications", __name__, url_prefix="/applications")
 
@@ -46,6 +47,13 @@ def create_application():
             application_date=form.application_date.data,
         )
         db.session.add(application)
+        db.session.flush()
+        log_activity(
+            current_user.id,
+            "CREATED",
+            f"Added {application.company_name} - {application.job_title}",
+            application_id=application.id,
+        )
         db.session.commit()
         flash("Job application added.", "success")
         return redirect(url_for("applications.view_application", application_id=application.id))
@@ -79,6 +87,12 @@ def edit_application(application_id: int):
         application.salary = form.salary.data.strip() if form.salary.data else None
         application.job_url = form.job_url.data.strip() if form.job_url.data else None
         application.application_date = form.application_date.data
+        log_activity(
+            current_user.id,
+            "UPDATED",
+            f"Updated {application.company_name} - {application.job_title}",
+            application_id=application.id,
+        )
         db.session.commit()
         flash("Job application updated.", "success")
         return redirect(url_for("applications.view_application", application_id=application.id))
@@ -96,7 +110,9 @@ def edit_application(application_id: int):
 def delete_application(application_id: int):
     """Delete a job application."""
     application = _get_owned_application_or_404(application_id)
+    summary = f"Deleted {application.company_name} - {application.job_title}"
     db.session.delete(application)
+    log_activity(current_user.id, "DELETED", summary, application_id=None)
     db.session.commit()
     flash("Job application deleted.", "info")
     return redirect(url_for("applications.list_applications"))

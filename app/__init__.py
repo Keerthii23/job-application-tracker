@@ -36,6 +36,7 @@ def create_app(config_name: str = "default") -> Flask:
     def load_user(user_id: str) -> User | None:
         return db.session.get(User, int(user_id))
 
+    from app.routes.activity import activity_bp
     from app.routes.applications import applications_bp
     from app.routes.auth import auth_bp
     from app.routes.main import main_bp
@@ -43,6 +44,7 @@ def create_app(config_name: str = "default") -> Flask:
     app.register_blueprint(main_bp)
     app.register_blueprint(auth_bp)
     app.register_blueprint(applications_bp)
+    app.register_blueprint(activity_bp)
 
     register_error_handlers(app)
 
