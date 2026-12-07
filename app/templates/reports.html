@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+
+{% block title %}Visual Reports | Job Application Tracker{% endblock %}
+
+{% block content %}
+<h1 class="h3 fw-bold mb-4">Visual Reports</h1>
+
+<div class="card shadow-sm border-0">
+  <div class="card-body p-4">
+    <h2 class="h5 fw-bold mb-3">Applications by Status</h2>
+    <canvas id="statusChart" height="120"></canvas>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+<script>
+  fetch("{{ url_for('main.reports_data') }}")
+    .then((res) => res.json())
+    .then((data) => {
+      new Chart(document.getElementById("statusChart"), {
+        type: "bar",
+        data: {
+          labels: data.labels,
+          datasets: [{
+            label: "Applications",
+            data: data.counts,
+            backgroundColor: "#0d6efd"
+          }]
+        }
+      });
+    });
+</script>
+{% endblock %}
