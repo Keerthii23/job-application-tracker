@@ -1,26 +1,28 @@
-from datetime import datetime, timezone
+
+from datetime import date, datetime, timezone
 
 from app import db
 
-APPLICATION_STATUSES = (
+
+APPLICATION_STATUSES = [
     "Applied",
     "Screening",
     "Interview",
     "Offer",
     "Rejected",
     "Withdrawn",
-)
+]
 
 
 class JobApplication(db.Model):
-    """Job application record belonging to a user."""
+    """A job application belonging to a user."""
 
     __tablename__ = "job_applications"
 
     id = db.Column(db.Integer, primary_key=True)
     user_id = db.Column(
         db.Integer,
-        db.ForeignKey("users.id", ondelete="CASCADE"),
+        db.ForeignKey("users.id"),
         nullable=False,
         index=True,
     )
@@ -29,23 +31,30 @@ class JobApplication(db.Model):
     location = db.Column(db.String(150), nullable=True)
     salary = db.Column(db.String(100), nullable=True)
     job_url = db.Column(db.String(500), nullable=True)
-    application_date = db.Column(db.Date, nullable=False)
+    application_date = db.Column(db.Date, nullable=False, default=date.today)
     status = db.Column(
-        db.String(30),
+        db.String(50),
         nullable=False,
         default="Applied",
-        server_default="Applied",
     )
     created_at = db.Column(
-        db.DateTime,
-        default=lambda: datetime.now(timezone.utc),
+        db.DateTime(timezone=True),
         nullable=False,
+        default=lambda: datetime.now(timezone.utc),
     )
     updated_at = db.Column(
-        db.DateTime,
+        db.DateTime(timezone=True),
+        nullable=False,
         default=lambda: datetime.now(timezone.utc),
         onupdate=lambda: datetime.now(timezone.utc),
-        nullable=False,
+    )
+
+    notes = db.relationship(
+        "ApplicationNote",
+        backref="application",
+        lazy=True,
+        cascade="all, delete-orphan",
+        order_by="ApplicationNote.created_at.desc(), ApplicationNote.id.desc()",
     )
 
     status_history = db.relationship(
@@ -56,5 +65,8 @@ class JobApplication(db.Model):
         order_by="ApplicationStatusHistory.changed_at.desc(), ApplicationStatusHistory.id.desc()",
     )
 
-    def __repr__(self) -> str:
-        return f"<JobApplication {self.company_name} - {self.job_title}>"
+    def __repr__(self):
+        return (
+            f"<JobApplication {self.company_name} - "
+            f"{self.job_title}>"
+        )
